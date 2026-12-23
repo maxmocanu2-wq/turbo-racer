@@ -1,0 +1,274 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turbo Racer 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101827;font-family:Arial,sans-serif;color:white}
+#hud{position:fixed;top:15px;left:15px;z-index:2;background:#101827dd;padding:14px 18px;border:1px solid #ffffff33;border-radius:14px}
+#hud h1{font-size:20px;margin:0 0 8px;color:#42e8ff}
+#hud p{margin:5px 0;font-size:14px}
+#message{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
+#message div{background:#101827dd;padding:20px 28px;border-radius:16px;border:1px solid #ffffff33}
+#message h2{margin:0 0 8px;color:#42e8ff}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 20px;pointer-events:none}
+.pad{display:flex;gap:10px;pointer-events:auto}
+button{border:1px solid #ffffff55;background:#172b45dd;color:white;border-radius:14px;padding:15px 20px;font-size:20px;font-weight:bold}
+button:active{background:#087f9b}
+#hint{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:12px;color:#ffffffaa;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud">
+  <h1>🏁 TURBO RACER 3D</h1>
+  <p>Speed: <b id="speed">0</b> km/h</p>
+  <p>Distance: <b id="distance">0</b> m</p>
+  <p>Coins: <b id="coins">0</b></p>
+</div>
+<div id="message"><div><h2>READY TO RACE?</h2><p>Press an arrow key or WASD to drive.</p></div></div>
+<div id="controls">
+  <div class="pad">
+    <button id="left">◀</button>
+    <button id="right">▶</button>
+  </div>
+  <div class="pad">
+    <button id="brake">▼</button>
+    <button id="gas">▲</button>
+  </div>
+</div>
+<div id="hint">WASD / Arrow keys to drive • Avoid the barriers • Collect coins</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 35, 150);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(0, 6, 11);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x557744,2));
+const sun = new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-5,12,8);
+sun.castShadow = true;
+scene.add(sun);
+
+const grass = new THREE.Mesh(
+  new THREE.PlaneGeometry(200,300),
+  new THREE.MeshStandardMaterial({color:0x328344})
+);
+grass.rotation.x=-Math.PI/2;
+grass.position.z=-90;
+grass.receiveShadow=true;
+scene.add(grass);
+
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(12,300),
+  new THREE.MeshStandardMaterial({color:0x30343b})
+);
+road.rotation.x=-Math.PI/2;
+road.position.set(0,0.02,-90);
+road.receiveShadow=true;
+scene.add(road);
+
+const lineMat = new THREE.MeshStandardMaterial({color:0xffffff});
+for(let z=-220;z<20;z+=10){
+  const line = new THREE.Mesh(new THREE.BoxGeometry(.13,.04,4),lineMat);
+  line.position.set(0,.06,z);
+  scene.add(line);
+}
+
+const barrierMat = new THREE.MeshStandardMaterial({color:0xff5b35});
+for(const side of [-1,1]){
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(.45,.7,300),barrierMat);
+  rail.position.set(side*6.2,.35,-90);
+  rail.castShadow=true;
+  scene.add(rail);
+  for(let z=-220;z<20;z+=5){
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.5,1,.45),
+      new THREE.MeshStandardMaterial({color:0xf4f4f4}));
+    post.position.set(side*6.2,.5,z);
+    scene.add(post);
+  }
+}
+
+// Build the player's car.
+const car = new THREE.Group();
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(1.7,.55,3),
+  new THREE.MeshStandardMaterial({color:0x08bde8,metalness:.35,roughness:.3})
+);
+body.position.y=.75;
+body.castShadow=true;
+car.add(body);
+
+const cabin = new THREE.Mesh(
+  new THREE.BoxGeometry(1.25,.65,1.35),
+  new THREE.MeshStandardMaterial({color:0x14283c,metalness:.2,roughness:.2})
+);
+cabin.position.set(0,1.3,-.15);
+cabin.castShadow=true;
+car.add(cabin);
+
+const wheelMat = new THREE.MeshStandardMaterial({color:0x151515});
+for(const x of [-.9,.9]){
+  for(const z of [-.95,.95]){
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,20),
+      wheelMat);
+    wheel.rotation.z=Math.PI/2;
+    wheel.position.set(x,.43,z);
+    wheel.castShadow=true;
+    car.add(wheel);
+  }
+}
+car.position.set(0,0,3);
+scene.add(car);
+
+// Roadside trees.
+const treeMat = new THREE.MeshStandardMaterial({color:0x176b38});
+const trunkMat = new THREE.MeshStandardMaterial({color:0x68452b});
+for(let z=-220;z<15;z+=9){
+  for(const side of [-1,1]){
+    const x=side*(10+Math.random()*5);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,1.5,8),trunkMat);
+    trunk.position.set(x,.75,z);
+    scene.add(trunk);
+    const leaves=new THREE.Mesh(new THREE.ConeGeometry(1.4,3.2,8),treeMat);
+    leaves.position.set(x,2.7,z);
+    leaves.castShadow=true;
+    scene.add(leaves);
+  }
+}
+
+// Obstacles and collectible coins.
+const obstacles=[];
+const coins=[];
+const obstacleMat=new THREE.MeshStandardMaterial({color:0xff3838});
+const coinMat=new THREE.MeshStandardMaterial({color:0xffd52a,metalness:.7,roughness:.2});
+
+function addObstacle(z){
+  const obj=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.1,1.2),obstacleMat);
+  obj.position.set((Math.random()-.5)*8, .6,z);
+  obj.castShadow=true;
+  scene.add(obj);
+  obstacles.push(obj);
+}
+function addCoin(z){
+  const obj=new THREE.Mesh(new THREE.TorusGeometry(.48,.13,10,24),coinMat);
+  obj.position.set((Math.random()-.5)*7,1.3,z);
+  obj.rotation.x=Math.PI/2;
+  scene.add(obj);
+  coins.push(obj);
+}
+for(let i=0;i<12;i++){
+  addObstacle(-25-i*19);
+  addCoin(-17-i*19);
+}
+
+const keys={};
+let speed=0, distance=0, coinCount=0, crashed=false;
+const clock=new THREE.Clock();
+const speedText=document.getElementById('speed');
+const distanceText=document.getElementById('distance');
+const coinsText=document.getElementById('coins');
+const message=document.querySelector('#message');
+
+function setKey(key,value){keys[key]=value;}
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+function holdButton(id,key){
+  const el=document.getElementById(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();setKey(key,true);});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>
+    el.addEventListener(ev,()=>setKey(key,false)));
+}
+holdButton('left','arrowleft');
+holdButton('right','arrowright');
+holdButton('gas','arrowup');
+holdButton('brake','arrowdown');
+
+function endRace(){
+  crashed=true;
+  speed=0;
+  message.innerHTML='<div><h2>RACE OVER!</h2><p>You travelled '+Math.floor(distance)+' metres.</p><p>Coins collected: '+coinCount+'</p><button id="restart">RACE AGAIN</button></div>';
+  message.style.pointerEvents='auto';
+  document.getElementById('restart').onclick=()=>location.reload();
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.04);
+  if(!crashed){
+    const accelerating=keys['arrowup']||keys['w'];
+    const braking=keys['arrowdown']||keys['s'];
+    const left=keys['arrowleft']||keys['a'];
+    const right=keys['arrowright']||keys['d'];
+
+    if(accelerating)speed=Math.min(speed+34*dt,190);
+    else speed=Math.max(speed-12*dt,55);
+    if(braking)speed=Math.max(speed-90*dt,0);
+
+    const steer=(left?-1:0)+(right?1:0);
+    car.position.x+=steer*(4+speed*.018)*dt;
+    car.position.x=THREE.MathUtils.clamp(car.position.x,-4.8,4.8);
+    car.rotation.z=THREE.MathUtils.lerp(car.rotation.z,-steer*.16,.12);
+    distance+=speed*dt/3.6;
+    const move=speed*dt*.16;
+
+    for(const obj of [...obstacles,...coins]){
+      obj.position.z+=move;
+      if(obj.position.z>8){
+        obj.position.z=-210-Math.random()*30;
+        obj.position.x=(Math.random()-.5)*(obj.geometry.type==='TorusGeometry'?7:8);
+      }
+    }
+    for(const obj of obstacles){
+      if(Math.abs(obj.position.z-car.position.z)<1.5 &&
+         Math.abs(obj.position.x-car.position.x)<1.25){
+        endRace();
+      }
+    }
+    for(const obj of coins){
+      obj.rotation.z+=dt*3;
+      if(Math.abs(obj.position.z-car.position.z)<1.5 &&
+         Math.abs(obj.position.x-car.position.x)<1){
+        coinCount++;
+        obj.position.z=-220-Math.random()*40;
+        obj.position.x=(Math.random()-.5)*7;
+      }
+    }
+
+    speedText.textContent=Math.round(speed);
+    distanceText.textContent=Math.floor(distance);
+    coinsText.textContent=coinCount;
+    if(distance>5)message.style.display='none';
+  }
+
+  camera.position.x=THREE.MathUtils.lerp(camera.position.x,car.position.x*.45,.06);
+  camera.lookAt(car.position.x*.3,1,-7);
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
