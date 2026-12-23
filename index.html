@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,18 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Turbo Racer</title>
 <style>
-*#cameraHint {
- position:fixed;
- bottom:170px;
- right:20px;
- z-index:8;
- background:#101827dd;
- border:1px solid #b8ff36;
- border-radius:8px;
- padding:10px;
- color:white;
- font-size:12px;
-} {box-sizing:border-box}
+*{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#101827;font-family:Arial,sans-serif;color:white}
 canvas{display:block}
 #game{position:fixed;inset:0}
@@ -35,10 +23,6 @@ canvas{display:block}
 </style>
 </head>
 <body>
-  <div id="cameraHint">
- RIGHT CLICK + DRAG: LOOK AROUND<br>
- C: RESET CAMERA
-</div>
 <div id="game"></div>
 
 <div id="hud">
@@ -146,8 +130,9 @@ function road(x,z,width,length,vertical){
  mesh.position.set(x,-.1,z);
  scene.add(mesh);
 }
-for(let x=-450;x<=450;x+=30){
- for(let z=-450;z<=450;z+=30)
+for(let n=-5;n<=5;n++){
+ road(n*110,0,24,1200,false);
+ road(0,n*110,1200,24,false);
  // lane markings
  for(let p=-550;p<=550;p+=22){
   const a=new THREE.Mesh(new THREE.PlaneGeometry(1.1,8),yellow);
@@ -183,7 +168,7 @@ function building(x,z,w,d,h,mat){
 }
 for(let x=-260;x<=260;x+=35){
  for(let z=-260;z<=260;z+=35){
- if(Math.abs(x%90)<24||Math.abs(z%90)<24)continue;
+  if(Math.abs(x%110)<25||Math.abs(z%110)<25)continue;
   const h=12+Math.random()*45;
   building(x,z,17+Math.random()*7,17+Math.random()*7,h,
    buildingMats[Math.floor(Math.random()*buildingMats.length)]);
@@ -390,6 +375,7 @@ function updatePlayer(dt){
 // CAMERA
 function updateCamera(dt){
  const behind=new THREE.Vector3(0,7,13);
+ behind.applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
  const target=player.position.clone().add(behind);
  camera.position.lerp(target,1-Math.pow(.001,dt));
  camera.lookAt(player.position.x,player.position.y+1,player.position.z);
