@@ -117,125 +117,59 @@ function addCylinder(parent,r1,r2,h,x,y,z,mat){
 
 // GROUND
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),grass);
-ground.rotation.x=-Math.PI/2;
-ground.position.y=-.2;
-ground.receiveShadow=true;
-scene.add(ground);
+// NEW RACE TRACK WORLD
+const roadLines = [];
 
-// ROADS
-const roadLines=[];
-function road(x,z,width,length,vertical){
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,length),asphalt);
- mesh.rotation.x=-Math.PI/2;
- mesh.position.set(x,-.1,z);
- scene.add(mesh);
-}
-for(let n=-5;n<=5;n++){
- road(n*110,0,24,1200,false);
- road(0,n*110,1200,24,false);
- // lane markings
- for(let p=-550;p<=550;p+=22){
-  const a=new THREE.Mesh(new THREE.PlaneGeometry(1.1,8),yellow);
-  a.rotation.x=-Math.PI/2;
-  a.position.set(p,-.075,n*110);
-  scene.add(a);
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(8,1.1),yellow);
-  b.rotation.x=-Math.PI/2;
-  b.position.set(n*110,-.075,p);
-  scene.add(b);
- }
-}
+const trackLoader = new THREE.GLTFLoader();
 
-// PAVEMENTS AND CITY
-const buildingMats=[
- material(0x596a7d),material(0x777b88),material(0x38485c),
- material(0x9a8d7e),material(0x435b6d)
-];
-function building(x,z,w,d,h,mat){
- const group=new THREE.Group();
- group.position.set(x,0,z);
- scene.add(group);
- addBox(group,w,h,d,0,h/2,0,mat);
- // glowing windows on the front
- const windowMat=new THREE.MeshStandardMaterial({
-  color:0xffd77b,emissive:0x76501b,emissiveIntensity:.7
- });
- for(let y=2;y<h-1;y+=3){
-  for(let px=-w/2+2;px<w/2-1;px+=3){
-   addBox(group,1.1,1.3,.12,px,y,d/2+.07,windowMat);
+trackLoader.load(
+  './race-track.glb',
+
+  function(gltf) {
+    const track = gltf.scene;
+
+    // Find the model's dimensions
+    track.updateMatrixWorld(true);
+
+    const originalBounds = new THREE.Box3().setFromObject(track);
+    const originalSize = originalBounds.getSize(new THREE.Vector3());
+
+    // Scale the track to a suitable game-world size
+    const largestDimension = Math.max(originalSize.x, originalSize.z);
+
+    if (largestDimension > 0) {
+      track.scale.setScalar(500 / largestDimension);
+    }
+
+    // Center the track and place its lowest point at ground level
+    track.updateMatrixWorld(true);
+
+    const bounds = new THREE.Box3().setFromObject(track);
+    const center = bounds.getCenter(new THREE.Vector3());
+
+    track.position.x -= center.x;
+    track.position.z -= center.z;
+    track.position.y -= bounds.min.y;
+
+    // Enable shadows
+    track.traverse(function(object) {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+
+    scene.add(track);
+
+    console.log("Race track loaded successfully!");
+  },
+
+  undefined,
+
+  function(error) {
+    console.error("Race track failed to load:", error);
   }
- }
-}
-for(let x=-260;x<=260;x+=35){
- for(let z=-260;z<=260;z+=35){
-  if(Math.abs(x%110)<25||Math.abs(z%110)<25)continue;
-  const h=12+Math.random()*45;
-  building(x,z,17+Math.random()*7,17+Math.random()*7,h,
-   buildingMats[Math.floor(Math.random()*buildingMats.length)]);
- }
-}
-
-// FOREST REGION
-function tree(x,z,size=1){
- const g=new THREE.Group();
- g.position.set(x,0,z);
- scene.add(g);
- addCylinder(g,.55*size,.8*size,4*size,0,2*size,0,trunk);
- const leaves=new THREE.Mesh(
-  new THREE.ConeGeometry(3.2*size,8*size,7),treeGreen
- );
- leaves.position.y=7*size;
- leaves.castShadow=true;
- g.add(leaves);
- const top=new THREE.Mesh(
-  new THREE.ConeGeometry(2.4*size,6*size,7),treeLight
- );
- top.position.y=10*size;
- g.add(top);
-}
-for(let i=0;i<350;i++){
- const x=-500+Math.random()*1000;
- const z=-500+Math.random()*1000;
- if(Math.abs(x%110)<24||Math.abs(z%110)<24)continue;
- if(x<180&&x>-180&&z<180&&z>-180)continue;
- tree(x,z,.7+Math.random()*.8);
-}
-
-// DESERT REGION
-const sand=material(0xc69b59);
-const rock=material(0x826346);
-const desert=new THREE.Mesh(new THREE.PlaneGeometry(260,260),sand);
-desert.rotation.x=-Math.PI/2;
-desert.position.set(420,-.08,300);
-scene.add(desert);
-for(let i=0;i<65;i++){
- const x=300+Math.random()*240;
- const z=180+Math.random()*240;
- const r=2+Math.random()*6;
- const m=new THREE.Mesh(new THREE.DodecahedronGeometry(r,0),rock);
- m.position.set(x,r*.45,z);
- m.rotation.set(Math.random(),Math.random(),Math.random());
- m.castShadow=true;
- scene.add(m);
-}
-
-// SNOW REGION
-const snow=material(0xe2eff5);
-const snowy=new THREE.Mesh(new THREE.PlaneGeometry(270,270),snow);
-snowy.rotation.x=-Math.PI/2;
-snowy.position.set(-420,-.07,320);
-scene.add(snowy);
-const mountainMat=material(0x899eae);
-for(let i=0;i<22;i++){
- const r=18+Math.random()*25;
- const m=new THREE.Mesh(new THREE.ConeGeometry(r,r*2,7),mountainMat);
- m.position.set(-520+Math.random()*200,r,220+Math.random()*200);
- m.castShadow=true;
- scene.add(m);
- const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.45,r*.8,7),snow);
- cap.position.set(m.position.x,r*1.65,m.position.z);
- scene.add(cap);
-}
+);
 
 // PLAYER SPORTS CAR
 function makeCar(color=0x9cff28){
@@ -323,16 +257,7 @@ const player=makeCar();
 scene.add(player);
 player.position.set(0,0,0);
 
-// TRAFFIC CARS
-const traffic=[];
-const trafficColors=[0xff5638,0x268cff,0xffffff,0x9c5cff,0xffbb33];
-for(let i=0;i<12;i++){
- const c=makeCar(trafficColors[i%trafficColors.length]);
- c.scale.setScalar(.78);
- c.position.set(-450+i*78,0,-12);
- scene.add(c);
- traffic.push({car:c,speed:7+Math.random()*9});
-}
+
 
 // DRIVING
 const keys={};
